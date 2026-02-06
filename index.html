@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Python Detective: Phase 2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* CRT Effect */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .glow-text {
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+
+        .console-cursor {
+            display: inline-block;
+            width: 10px;
+            height: 1.2em;
+            background-color: #4ade80;
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        textarea:focus {
+            outline: none;
+        }
+        
+        /* Custom scrollbar for game panels */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569; 
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-700 p-4 flex justify-between items-center shadow-lg z-10 shrink-0">
+        <div class="flex items-center gap-3">
+            <i class="fa-solid fa-user-secret text-3xl text-sky-400"></i>
+            <h1 class="text-2xl font-bold tracking-wider glow-text">PYTHON DETECTIVE <span class="text-xs text-slate-500 align-top">v2.0</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="text-sm text-slate-400 hidden sm:block">STATUS: <span id="status-badge" class="text-green-400 font-mono">ACTIVE</span></div>
+            <div class="bg-slate-800 px-4 py-1 rounded-full border border-slate-600">
+                <span class="text-slate-400 text-xs uppercase mr-2">Level</span>
+                <span id="level-indicator" class="text-sky-400 font-bold font-mono text-lg">1/20</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col md:flex-row p-4 gap-4 overflow-hidden relative">
+        
+        <!-- Left Panel: Briefing -->
+        <div class="w-full md:w-1/3 flex flex-col gap-4 min-h-0">
+            <!-- Story Box -->
+            <div class="bg-slate-800 border-l-4 border-sky-500 rounded-r-lg p-6 shadow-xl flex-1 overflow-y-auto flex flex-col">
+                <h2 class="text-xl font-bold text-sky-400 mb-4 uppercase shrink-0"><i class="fa-solid fa-folder-open mr-2"></i>Case File</h2>
+                
+                <div id="story-content" class="prose prose-invert text-slate-300 leading-relaxed mb-6">
+                    <!-- Content injected by JS -->
+                </div>
+                
+                <div class="mt-auto">
+                    <div class="p-4 bg-slate-900 rounded border border-slate-700 mb-4">
+                        <h3 class="text-sm font-bold text-yellow-500 uppercase mb-2"><i class="fa-solid fa-lightbulb mr-2"></i>Objective</h3>
+                        <p id="objective-text" class="text-sm text-slate-300 italic mb-3">
+                            <!-- Objective injected by JS -->
+                        </p>
+                        <button id="help-btn" class="text-xs bg-yellow-600 hover:bg-yellow-500 text-white px-3 py-1 rounded transition-colors flex items-center gap-2">
+                            <i class="fa-solid fa-life-ring"></i> Help Me!
+                        </button>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-500 uppercase mb-2">Python Knowledge Required</h3>
+                        <div id="knowledge-tags" class="flex flex-wrap gap-2">
+                            <!-- Tags injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Terminal -->
+        <div class="w-full md:w-2/3 flex flex-col gap-4 relative min-h-0">
+            
+            <!-- Code Editor -->
+            <div class="flex-1 bg-slate-900 rounded-lg border border-slate-700 shadow-xl flex flex-col overflow-hidden">
+                <div class="bg-slate-800 px-4 py-2 flex justify-between items-center border-b border-slate-700 shrink-0">
+                    <span class="text-xs text-slate-400 font-mono">main.py</span>
+                    <span class="text-xs text-slate-500"><i class="fa-brands fa-python mr-1"></i>Python 3.x</span>
+                </div>
+                <div class="relative flex-1 flex min-h-0">
+                    <!-- Line Numbers -->
+                    <div class="w-10 bg-slate-900 text-slate-600 text-right pr-2 pt-4 font-mono text-sm border-r border-slate-800 select-none overflow-hidden">
+                        1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14<br>15
+                    </div>
+                    <!-- Text Area -->
+                    <textarea id="code-editor" class="flex-1 bg-transparent text-slate-100 p-4 font-mono text-sm resize-none border-none focus:ring-0 spellcheck-false" spellcheck="false" placeholder="# Type your code here..."></textarea>
+                </div>
+            </div>
+
+            <!-- Console Output -->
+            <div class="h-48 bg-black rounded-lg border border-slate-700 shadow-xl flex flex-col overflow-hidden crt shrink-0">
+                <div class="bg-slate-800 px-4 py-1 flex justify-between items-center border-b border-slate-700 z-10 shrink-0">
+                    <span class="text-xs text-slate-400 font-mono">TERMINAL OUTPUT</span>
+                    <button id="run-btn" class="bg-green-600 hover:bg-green-500 text-white text-xs px-3 py-1 rounded transition-colors flex items-center gap-1">
+                        <i class="fa-solid fa-play"></i> RUN CODE
+                    </button>
+                </div>
+                <div id="console-output" class="p-4 font-mono text-sm text-green-400 overflow-y-auto flex-1 z-0">
+                    <div class="text-slate-500 italic">Ready to execute...</div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Overlay for Win/Level Up -->
+    <div id="modal-overlay" class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-slate-800 p-8 rounded-lg border border-sky-500 max-w-md w-full shadow-2xl transform transition-all scale-100">
+            <div class="text-center" id="modal-content">
+                <div class="w-16 h-16 bg-sky-900 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-sky-400">
+                    <i id="modal-icon" class="fa-solid fa-check text-2xl text-sky-400"></i>
+                </div>
+                <h2 id="modal-title" class="text-2xl font-bold text-white mb-2">Level Complete!</h2>
+                <p id="modal-message" class="text-slate-300 mb-6">System access granted. Proceeding to next security layer.</p>
+                
+                <!-- Input for Certificate (Hidden by default) -->
+                <div id="cert-input-container" class="hidden mb-4 text-left">
+                    <label class="text-xs text-slate-400 uppercase font-bold block mb-1">Enter Agent Name:</label>
+                    <input type="text" id="agent-name" class="w-full bg-slate-900 border border-slate-600 text-white p-2 rounded focus:border-sky-500 outline-none" placeholder="e.g. Detective Smith">
+                </div>
+
+                <button id="next-level-btn" class="bg-sky-600 hover:bg-sky-500 text-white px-6 py-2 rounded font-bold transition-colors w-full">
+                    CONTINUE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Modal Overlay -->
+    <div id="help-modal" class="fixed inset-0 bg-black bg-opacity-90 z-50 hidden flex items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-slate-900 p-6 rounded-lg border border-yellow-500 max-w-lg w-full shadow-2xl relative">
+            <button id="close-help-btn" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i class="fa-solid fa-times text-xl"></i>
+            </button>
+            <h2 class="text-xl font-bold text-yellow-500 mb-4"><i class="fa-solid fa-life-ring mr-2"></i>Field Guide</h2>
+            <div class="space-y-4">
+                <p class="text-slate-300 text-sm">Follow these steps exactly to bypass the security:</p>
+                <div id="help-steps" class="bg-black p-4 rounded border border-slate-700 font-mono text-sm text-green-400">
+                    <!-- Steps injected via JS -->
+                </div>
+            </div>
+            <button id="close-help-action" class="mt-6 bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded w-full text-sm font-bold">
+                RETURN TO TERMINAL
+            </button>
+        </div>
+    </div>
+
+    <!-- Hidden Canvas for Certificate Generation -->
+    <canvas id="cert-canvas" width="800" height="600" class="hidden"></canvas>
+
+    <script>
+        // --- Game State & Data ---
+        let currentLevel = 0;
+        
+        // --- LEVEL DATA ---
+        const levels = [
+            // === PHASE 1 ===
+            {
+                id: 1,
+                title: "The Locked Gate",
+                story: `You stand before the high-tech gates of CyberCorp. The guard droid is asleep, but the voice activation panel is active. <br><br>The screen reads: <span class="text-red-400 font-mono">"INPUT REQUIRED: IDENTIFY YOURSELF"</span>.`,
+                objective: "Use the <code>print()</code> function to display the text: \"Detective\".",
+                tags: ["print", "strings"],
+                hint: "Example: print(\"Hello\")",
+                steps: ["1. Click inside the code editor.", "2. Type: print(\"Detective\")"],
+                check: (code) => /print\(["']Detective["']\)/.test(code.replace(/\s/g, '')) || (code.includes('print') && code.includes('Detective')),
+                successMsg: "Voice recognized. Gate opening...",
+                errorMsg: "The gate beeps: 'Invalid Voice Pattern'. Did you use the print command correctly?"
+            },
+            {
+                id: 2,
+                title: "The Digital Safe",
+                story: `You're inside. On the desk sits a digital safe. A sticky note underneath it has a number scribbled on it: <strong>42</strong>.`,
+                objective: "Create a variable named <code>secret_code</code> and set it equal to <code>42</code>.",
+                tags: ["variables", "numbers"],
+                hint: "Example: score = 10",
+                steps: ["1. Type: secret_code = 42"],
+                check: (code) => /secret_code\s*=\s*42/.test(code),
+                successMsg: "Variable stored. Safe unlocking... Click... Open!",
+                errorMsg: "The safe display flashes RED. Make sure you named the variable 'secret_code' and assigned 42 to it."
+            },
+            {
+                id: 3,
+                title: "The Corrupted Log",
+                story: `The safe contained a hard drive, but the data is messy. You need to flag this evidence for the forensics team.`,
+                objective: "Add a comment using the <code>#</code> symbol that says \"Evidence found\".",
+                tags: ["comments"],
+                hint: "Example: # This is a comment",
+                steps: ["1. Type: # Evidence found"],
+                check: (code) => /#.*Evidence found/i.test(code),
+                successMsg: "Note attached. Forensics team notified.",
+                errorMsg: "No annotation detected. Use '#' to start a comment."
+            },
+            {
+                id: 4,
+                title: "The Decryption Key",
+                story: `You found an encrypted file named 'data.enc'. The key calculation is scrawled on the wall: "Fifty plus Fifty".`,
+                objective: "Create a variable `key` and assign it the result of `50 + 50`.",
+                tags: ["math", "operators"],
+                hint: "Example: total = 10 + 20",
+                steps: ["1. Type: key = 50 + 50"],
+                check: (code) => /key\s*=\s*50\s*\+\s*50/.test(code) || /key\s*=\s*100/.test(code),
+                successMsg: "Key calculated: 100. File decrypted.",
+                errorMsg: "Decryption failed. Did you add 50 + 50?"
+            },
+            {
+                id: 5,
+                title: "Merging Data",
+                story: `We have two fragments of a password. Fragment A is "PASS" and Fragment B is "WORD".`,
+                objective: "Print the concatenation of \"PASS\" and \"WORD\" using the `+` operator.",
+                tags: ["strings", "concatenation"],
+                hint: "Example: print(\"A\" + \"B\")",
+                steps: ["1. Type: print(\"PASS\" + \"WORD\")"],
+                check: (code) => /print\s*\(\s*["']PASS["']\s*\+\s*["']WORD["']\s*\)/.test(code.replace(/\s+/g, ' ')),
+                successMsg: "Password accepted: PASSWORD.",
+                errorMsg: "Login failed. Combine the strings inside print()."
+            },
+            {
+                id: 6,
+                title: "The Suspect List",
+                story: `Witnesses identified three suspects: "Red", "Green", and "Blue". Organize this data.`,
+                objective: "Create a list `suspects` containing: \"Red\", \"Green\", \"Blue\".",
+                tags: ["lists"],
+                hint: "Example: lst = [\"A\", \"B\"]",
+                steps: ["1. Type: suspects = [\"Red\", \"Green\", \"Blue\"]"],
+                check: (code) => /suspects=\[["']Red["'],["']Green["'],["']Blue["']\]/.test(code.replace(/\s+/g, '')),
+                successMsg: "Database updated. Suspects logged.",
+                errorMsg: "Check your list syntax []."
+            },
+            {
+                id: 7,
+                title: "Target Identification",
+                story: `The suspect list is <code>['Red', 'Green', 'Blue']</code>. Intel confirms the *second* person is the culprit.`,
+                objective: "Print the item at index 1 of the list `suspects`.",
+                tags: ["indexing"],
+                hint: "Example: print(lst[1])",
+                steps: ["1. Type: print(suspects[1])"],
+                check: (code) => /print\(suspects\[1\]\)/.test(code.replace(/\s+/g, '')),
+                successMsg: "Target Identified: Green.",
+                errorMsg: "Did you access index [1]?"
+            },
+            {
+                id: 8,
+                title: "System Status",
+                story: `The mainframe is asking for a status report. It needs a boolean value.`,
+                objective: "Create a variable `online` and set it to `True`.",
+                tags: ["booleans"],
+                hint: "Capital T for True.",
+                steps: ["1. Type: online = True"],
+                check: (code) => /online\s*=\s*True/.test(code),
+                successMsg: "System status: ONLINE.",
+                errorMsg: "Did you set online = True?"
+            },
+            {
+                id: 9,
+                title: "Security Check",
+                story: `Verify if clearance level (5) is higher than door level (3).`,
+                objective: "Write: `if 5 > 3:` and inside print \"Access\".",
+                tags: ["if-statements"],
+                hint: "Indent the print line.",
+                steps: ["1. Type: if 5 > 3:", "2. Indent and type: print(\"Access\")"],
+                check: (code) => /if 5 > 3:/.test(code.replace(/\s+/g, ' ')) && /print\(["']Access["']\)/.test(code),
+                successMsg: "Access Granted.",
+                errorMsg: "Check if-statement syntax and indentation."
+            },
+            {
+                id: 10,
+                title: "Data Wipe",
+                story: `The culprits are tracking us. Clear tracks by printing "Delete" 5 times.`,
+                objective: "Write a loop `for i in range(5):` and inside print \"Delete\".",
+                tags: ["loops"],
+                hint: "Indent the print.",
+                steps: ["1. Type: for i in range(5):", "2. Indent and type: print(\"Delete\")"],
+                check: (code) => /foriinrange\(5\):/.test(code.replace(/\s+/g, '')) && /print\(["']Delete["']\)/.test(code),
+                successMsg: "Tracks deleted. Phase 1 Complete.",
+                errorMsg: "Check loop syntax."
+            },
+            // === PHASE 2 ===
+            {
+                id: 11,
+                title: "Alternate Route",
+                story: `PHASE 2 INITIALIZED. The door is jammed. If logic fails, we need a backup plan.`,
+                objective: "Write an `else:` block after an `if` statement to print \"Backup\".",
+                tags: ["else", "conditionals"],
+                hint: "if 1 > 2: pass ... else: print('Backup')",
+                steps: ["1. Type: if 1 > 2: pass", "2. Type: else:", "3. Indent: print(\"Backup\")"],
+                check: (code) => /else:/.test(code) && /print\(["']Backup["']\)/.test(code),
+                successMsg: "Backup protocols engaged.",
+                errorMsg: "Did you use the 'else:' keyword?"
+            },
+            {
+                id: 12,
+                title: "The Three Doors",
+                story: `We have three pathways. We need to check a second condition using 'elif'.`,
+                objective: "Write code containing an `elif` statement.",
+                tags: ["elif", "logic"],
+                hint: "if x: ... elif y: ...",
+                steps: ["1. Write any if statement.", "2. Below it, write: elif 2 > 1:", "3. Indent: print(\"Path 2\")"],
+                check: (code) => /elif/.test(code),
+                successMsg: "Multiple paths analyzed.",
+                errorMsg: "Use 'elif' to check a second condition."
+            },
+            {
+                id: 13,
+                title: "Shout Protocol",
+                story: `The guard robot ignores quiet input. You need to convert the string "halt" to uppercase.`,
+                objective: "Print `\"halt\".upper()` to shout the command.",
+                tags: ["strings", "methods"],
+                hint: "Use the .upper() method.",
+                steps: ["1. Type: print(\"halt\".upper())"],
+                check: (code) => /\.upper\(\)/.test(code),
+                successMsg: "Robot halts. Command accepted.",
+                errorMsg: "Did you use .upper()?"
+            },
+            {
+                id: 14,
+                title: "Gathering Evidence",
+                story: `We found a new clue (DNA). Add it to our evidence list.`,
+                objective: "Create a list `clues = []` then use `.append(\"DNA\")` to add to it.",
+                tags: ["lists", "append"],
+                hint: "my_list.append(item)",
+                steps: ["1. Type: clues = []", "2. Type: clues.append(\"DNA\")"],
+                check: (code) => /\.append\(["']DNA["']\)/.test(code),
+                successMsg: "Evidence secured in bag.",
+                errorMsg: "Use .append('DNA') to add to the list."
+            },
+            {
+                id: 15,
+                title: "Inventory Check",
+                story: `How many items are in the evidence bag? The system needs a count.`,
+                objective: "Use the `len()` function to print the length of a list named `items`.",
+                tags: ["len", "functions"],
+                hint: "len(my_list)",
+                steps: ["1. Type: items = [1, 2, 3]", "2. Type: print(len(items))"],
+                check: (code) => /len\(/.test(code),
+                successMsg: "Count verified.",
+                errorMsg: "Use the len() function."
+            },
+            {
+                id: 16,
+                title: "The Countdown",
+                story: `A timer is ticking down! We need a loop that runs while the timer is greater than 0.`,
+                objective: "Write a `while` loop that checks `timer > 0`.",
+                tags: ["while loops"],
+                hint: "while condition:",
+                steps: ["1. Type: timer = 5", "2. Type: while timer > 0:", "3. Indent: timer = timer - 1"],
+                check: (code) => /while\s+timer\s*>\s*0:/.test(code.replace(/\s+/g, ' ')),
+                successMsg: "Timer stabilized.",
+                errorMsg: "Check your 'while' loop syntax."
+            },
+            {
+                id: 17,
+                title: "Encryption Pattern",
+                story: `The firewall only lets even numbers through. We need to check for remainders.`,
+                objective: "Use the modulo operator `%` to check if `10 % 2` equals 0.",
+                tags: ["modulo", "math"],
+                hint: "10 % 2 == 0",
+                steps: ["1. Type: if 10 % 2 == 0:", "2. Indent: print(\"Even\")"],
+                check: (code) => /%\s*2\s*==\s*0/.test(code),
+                successMsg: "Pattern matched. Firewall breached.",
+                errorMsg: "Use % 2 == 0 to check for even numbers."
+            },
+            {
+                id: 18,
+                title: "Suspect Profile",
+                story: `We need to build a detailed profile. Use a dictionary to store data.`,
+                objective: "Create a dictionary named `profile` with a key \"name\" and value \"X\".",
+                tags: ["dictionaries"],
+                hint: "my_dict = {\"key\": \"value\"}",
+                steps: ["1. Type: profile = {\"name\": \"X\"}"],
+                check: (code) => /profile\s*=\s*\{.*["']name["'].*["']X["'].*\}/.test(code.replace(/\s+/g, ' ')),
+                successMsg: "Profile created.",
+                errorMsg: "Check dictionary syntax: {key: value}."
+            },
+            {
+                id: 19,
+                title: "Data Extraction",
+                story: `We have a dictionary named <code>data</code> containing a "location". Extract it.`,
+                objective: "Print the value of the key \"location\" from the dictionary `data`.",
+                tags: ["dictionaries", "keys"],
+                hint: "print(data['key'])",
+                steps: ["1. Type: data = {\"location\": \"Lab\"}", "2. Type: print(data[\"location\"])"],
+                check: (code) => /data\[["']location["']\]/.test(code),
+                successMsg: "Location acquired: The Secret Lab.",
+                errorMsg: "Use square brackets ['location'] to access the value."
+            },
+            {
+                id: 20,
+                title: "Automated Hack",
+                story: `Final Challenge. We need to run this code multiple times. Bundle it into a function.`,
+                objective: "Define a function named `hack` using the `def` keyword.",
+                tags: ["functions", "def"],
+                hint: "def my_function():",
+                steps: ["1. Type: def hack():", "2. Indent: print(\"Hacking...\")"],
+                check: (code) => /def\s+hack\(\):/.test(code),
+                successMsg: "Hack automated. SYSTEM CONTROL: 100%.",
+                errorMsg: "Use 'def hack():' to define the function."
+            }
+        ];
+
+        // --- DOM Elements ---
+        const editor = document.getElementById('code-editor');
+        const consoleOutput = document.getElementById('console-output');
+        const runBtn = document.getElementById('run-btn');
+        const levelIndicator = document.getElementById('level-indicator');
+        const storyContent = document.getElementById('story-content');
+        const objectiveText = document.getElementById('objective-text');
+        const knowledgeTags = document.getElementById('knowledge-tags');
+        const modal = document.getElementById('modal-overlay');
+        const nextBtn = document.getElementById('next-level-btn');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMsg = document.getElementById('modal-message');
+        const modalIcon = document.getElementById('modal-icon');
+        const certInputContainer = document.getElementById('cert-input-container');
+        const agentNameInput = document.getElementById('agent-name');
+
+        // Help UI Elements
+        const helpBtn = document.getElementById('help-btn');
+        const helpModal = document.getElementById('help-modal');
+        const closeHelpBtn = document.getElementById('close-help-btn');
+        const closeHelpAction = document.getElementById('close-help-action');
+        const helpSteps = document.getElementById('help-steps');
+
+        // --- Functions ---
+
+        function loadLevel(index) {
+            if (index >= levels.length) {
+                showWinScreen();
+                return;
+            }
+
+            const level = levels[index];
+            levelIndicator.innerText = `${level.id}/${levels.length}`;
+            storyContent.innerHTML = level.story;
+            objectiveText.innerHTML = level.objective;
+            
+            // Clear tags and add new ones
+            knowledgeTags.innerHTML = '';
+            level.tags.forEach(tag => {
+                const badge = document.createElement('span');
+                badge.className = "bg-slate-700 text-slate-300 text-xs px-2 py-1 rounded border border-slate-600 font-mono";
+                badge.innerText = tag;
+                knowledgeTags.appendChild(badge);
+            });
+
+            // Clear Editor for new level
+            editor.value = "";
+            consoleOutput.innerHTML = `<div class="text-slate-500 italic">Ready to execute Level ${level.id}...</div>`;
+        }
+
+        // Help Modal Logic
+        helpBtn.addEventListener('click', () => {
+            const level = levels[currentLevel];
+            helpSteps.innerHTML = level.steps.map(step => `<div class="mb-2">${step}</div>`).join('');
+            helpModal.classList.remove('hidden');
+        });
+
+        const closeHelp = () => helpModal.classList.add('hidden');
+        closeHelpBtn.addEventListener('click', closeHelp);
+        closeHelpAction.addEventListener('click', closeHelp);
+
+
+        function logToConsole(msg, type = 'info') {
+            const line = document.createElement('div');
+            line.className = "mb-1 font-mono break-all";
+            
+            const prefix = document.createElement('span');
+            prefix.className = "mr-2 select-none";
+
+            if (type === 'error') {
+                line.className += " text-red-400";
+                prefix.innerText = ">> [ERROR]";
+            } else if (type === 'success') {
+                line.className += " text-green-400";
+                prefix.innerText = ">> [SYS]";
+            } else if (type === 'print') {
+                line.className += " text-white";
+                prefix.innerText = ">";
+            } else {
+                prefix.innerText = ">>";
+            }
+            
+            line.appendChild(prefix);
+            line.appendChild(document.createTextNode(msg));
+            consoleOutput.appendChild(line);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        function runCode() {
+            if (currentLevel >= levels.length) return;
+            
+            const code = editor.value;
+            const currentLevelData = levels[currentLevel];
+
+            // 1. Simulate Python Print Output
+            const printMatches = code.matchAll(/print\s*\((["'])(.*?)\1\)/g);
+            consoleOutput.innerHTML = ''; // Clear console on run
+            
+            let hasPrint = false;
+            for (const match of printMatches) {
+                logToConsole(match[2], 'print');
+                hasPrint = true;
+            }
+
+            if (!hasPrint && code.trim() !== '') {
+                 logToConsole("Code executed. (No output)", 'info');
+            }
+
+            // 2. Check Win Condition
+            let passed = false;
+            try {
+                passed = currentLevelData.check(code);
+            } catch (e) {
+                console.error(e);
+            }
+
+            setTimeout(() => {
+                if (passed) {
+                    logToConsole(currentLevelData.successMsg, 'success');
+                    setTimeout(() => showModal(false), 1000);
+                } else {
+                    logToConsole(currentLevelData.errorMsg, 'error');
+                    logToConsole(`HINT: ${currentLevelData.hint}`, 'info');
+                }
+            }, 500);
+        }
+
+        function showModal(isGameComplete) {
+            modal.classList.remove('hidden');
+            
+            // Check for Phase 1 Completion (Level 10) OR Game Completion (Level 20)
+            const isPhase1Complete = currentLevel === 9; // Index 9 = Level 10
+            const isPhase2Complete = currentLevel === 19; // Index 19 = Level 20
+
+            if (isPhase1Complete || isPhase2Complete) {
+                // Milestone Logic
+                modalTitle.innerText = isPhase2Complete ? "Master Detective!" : "Phase 1 Complete";
+                modalMsg.innerText = isPhase2Complete ? 
+                    "You have mastered advanced Python protocols. You are now a Legend." : 
+                    "Basic training complete. Download your credentials to proceed to Advanced Operations.";
+                
+                modalIcon.className = "fa-solid fa-medal text-2xl text-yellow-400";
+                modalIcon.parentElement.className = "w-16 h-16 bg-yellow-900 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-yellow-500";
+                
+                // Show Input
+                certInputContainer.classList.remove('hidden');
+                
+                nextBtn.innerText = isPhase2Complete ? "DOWNLOAD MASTER LICENSE" : "DOWNLOAD CERTIFICATE";
+                nextBtn.className = "bg-green-600 hover:bg-green-500 text-white px-6 py-2 rounded font-bold transition-colors w-full";
+                nextBtn.onclick = () => generateCertificate(isPhase2Complete);
+                
+            } else {
+                // Normal Level Logic
+                certInputContainer.classList.add('hidden');
+                modalTitle.innerText = "Level Complete!";
+                modalMsg.innerText = levels[currentLevel].successMsg;
+                
+                // Reset styles
+                modalIcon.className = "fa-solid fa-check text-2xl text-sky-400";
+                modalIcon.parentElement.className = "w-16 h-16 bg-sky-900 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-sky-400";
+                
+                nextBtn.innerText = "NEXT LEVEL";
+                nextBtn.className = "bg-sky-600 hover:bg-sky-500 text-white px-6 py-2 rounded font-bold transition-colors w-full";
+                nextBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    currentLevel++;
+                    loadLevel(currentLevel);
+                };
+            }
+        }
+
+        function generateCertificate(isMaster) {
+            const name = agentNameInput.value.trim() || "Unknown Agent";
+            const canvas = document.getElementById('cert-canvas');
+            const ctx = canvas.getContext('2d');
+
+            // --- Draw Certificate ---
+            
+            // Background
+            ctx.fillStyle = "#0f172a"; // Dark Slate
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Border Colors
+            const mainColor = isMaster ? "#f59e0b" : "#38bdf8"; // Gold for master, Blue for normal
+
+            // Border
+            ctx.strokeStyle = mainColor;
+            ctx.lineWidth = 15;
+            ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+            
+            // Inner Border
+            ctx.strokeStyle = "#1e293b"; 
+            ctx.lineWidth = 5;
+            ctx.strokeRect(35, 35, canvas.width - 70, canvas.height - 70);
+
+            // Title
+            ctx.fillStyle = mainColor;
+            ctx.font = "bold 40px 'Courier New'";
+            ctx.textAlign = "center";
+            ctx.fillText("CYBERCORP ACADEMY", canvas.width / 2, 100);
+
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = "bold 30px 'Arial'";
+            ctx.fillText(isMaster ? "MASTER DETECTIVE LICENSE" : "CERTIFICATE OF COMPLETION", canvas.width / 2, 160);
+
+            // Line
+            ctx.strokeStyle = "#64748b";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(150, 190);
+            ctx.lineTo(650, 190);
+            ctx.stroke();
+
+            // Name Section
+            ctx.font = "italic 20px 'Arial'";
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillText("This certifies that Agent", canvas.width / 2, 240);
+
+            ctx.font = "bold 50px 'Courier New'";
+            ctx.fillStyle = "#fbbf24"; // Gold
+            ctx.fillText(name.toUpperCase(), canvas.width / 2, 300);
+
+            ctx.font = "italic 20px 'Arial'";
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillText(isMaster ? "Has mastered ADVANCED Python Protocols (Phase 2)" : "Has successfully mastered Python Level 1 Protocols", canvas.width / 2, 360);
+
+            // Skills List
+            ctx.font = "16px 'Courier New'";
+            ctx.fillStyle = "#cbd5e1";
+            ctx.fillText("SKILLS ACQUIRED:", canvas.width / 2, 420);
+            
+            const skills = isMaster ? 
+                "Advanced Logic • Functions • Dictionaries • Algorithms" : 
+                "Variables • Logic • Loops • Data Structures • Debugging";
+                
+            ctx.font = "bold 20px 'Courier New'";
+            ctx.fillStyle = mainColor;
+            ctx.fillText(skills, canvas.width / 2, 450);
+
+            // Footer / Date
+            const date = new Date().toLocaleDateString();
+            ctx.font = "14px 'Arial'";
+            ctx.fillStyle = "#64748b";
+            ctx.fillText(`Issued: ${date}`, 200, 530);
+            ctx.fillText(isMaster ? "RANK: MASTER" : "RANK: ROOKIE", 600, 530);
+
+            // --- Download ---
+            const link = document.createElement('a');
+            link.download = `Detective_${isMaster ? 'Master' : 'Phase1'}_${name.replace(/\s/g, '_')}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+
+            // Logic to continue or restart
+            if (isMaster) {
+                nextBtn.innerText = "RESTART SIMULATION";
+                nextBtn.onclick = () => location.reload();
+            } else {
+                nextBtn.innerText = "ENTER PHASE 2 >>";
+                nextBtn.className = "bg-red-600 hover:bg-red-500 text-white px-6 py-2 rounded font-bold transition-colors w-full animate-pulse";
+                nextBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    currentLevel++;
+                    loadLevel(currentLevel);
+                };
+            }
+        }
+
+        // --- Event Listeners ---
+        runBtn.addEventListener('click', runCode);
+        
+        // Support Ctrl+Enter to run
+        editor.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                runCode();
+            }
+        });
+
+        // --- Initialization ---
+        loadLevel(0);
+
+    </script>
+</body>
+</html>
